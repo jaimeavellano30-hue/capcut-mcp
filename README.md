@@ -5,8 +5,9 @@ A personal MCP server that lets **Claude Code** build and edit **CapCut desktop*
 CapCut has no public API, so this server works on CapCut's own project files ("drafts") in
 your drafts folder. Claude describes a timeline (clips, music, titles, subtitles,
 transitions, effects, filters, keyframes), the server writes it as a CapCut draft, and you open
-that draft in CapCut to preview, tweak and export. It is built on
-[pyCapCut](https://github.com/GuanYixuan/pyCapCut).
+that draft in CapCut to tweak and export. Claude can also **see its own edit**: the
+server renders preview frames of a draft, checks them for common mistakes, and Claude fixes
+what it finds before handing over. It is built on [pyCapCut](https://github.com/GuanYixuan/pyCapCut).
 
 ## What it can and can't do
 
@@ -17,6 +18,7 @@ that draft in CapCut to preview, tweak and export. It is built on
 | Transitions, intro/outro/combo animations, text animations, fonts, filters, 1,800+ built-in effects | Move existing clips around inside a draft you made in CapCut (it can rebuild its own drafts instead) |
 | Rebuild its own drafts from a saved spec, so you can iterate ("make the intro faster") | Use AI features such as auto-captions, voice changers or templates from CapCut's online library |
 | Edit drafts you made in CapCut: replace text, swap media, add tracks on top | |
+| Preview any readable draft as labeled frames and a rough MP4, and flag black gaps, text off screen, overlapping text and missing media | Draw CapCut's own effects, filters, transitions, animations, masks or stickers in previews (they're listed instead) |
 
 pyCapCut checks its draft format against CapCut for **Windows** (versions 8.2 to 9.5). CapCut for
 macOS should work too, but it hasn't been checked; the server writes both of the file names
@@ -94,6 +96,7 @@ Check that it's connected with `claude mcp list`, or with `/mcp` inside Claude C
 - "Show me what's in my CapCut draft *Wedding*, then make a copy where the names in the
   closing text say *Sam & Alex*."
 - "What glitch transitions are there?"
+- "Preview *Trip Reel* and make me a rough cut I can watch on my phone."
 
 ## Tools
 
@@ -106,6 +109,7 @@ Check that it's connected with `claude mcp list`, or with `/mcp` inside Claude C
 | `get_draft_spec` | Returns the spec a draft was built from, so Claude can change it and rebuild |
 | `inspect_draft` | Summarizes any draft: tracks, clips, text, media files, sticker and text-style IDs |
 | `edit_draft` | Edits an existing draft: replaces text, swaps media, adds tracks; can save as a copy |
+| `preview_draft` | Renders frames of a draft for Claude to look at, checks for problems, and optionally makes a rough MP4 |
 
 Many effect names are the Chinese names CapCut uses internally. Claude searches by meaning or
 browses a category with `search_catalog`. Masks and blend modes also accept English names
@@ -138,6 +142,37 @@ Positions are in half-canvas units: `y: -0.8` sits near the bottom, `x: 1` is th
 
 The full schema, with a description on every field, is in `src/capcut_mcp/spec.py`, and Claude
 sees it as part of the `build_draft` tool.
+
+## Previews
+
+After building or editing a draft, Claude calls `preview_draft` and looks at the result. The
+tool returns one image with up to 24 labeled frames, picked across the timeline or at times
+Claude chooses. Alongside it comes a list of what is on screen in each frame, and warnings
+about:
+
+- stretches with no video or image (black frames)
+- text that runs past an edge of the frame
+- text boxes that overlap each other
+- media files that have been moved or deleted (drawn as red MISSING boxes)
+
+With `video: true` it also renders a low-resolution MP4 with the mixed sound, so you can watch a
+rough cut without opening CapCut. Previews are saved in `~/.capcut-mcp/previews/<draft name>/`
+(set `CAPCUT_MCP_PREVIEW_DIR` to change that).
+
+The preview reads the draft file itself, so it works on drafts this server built, drafts changed
+with `edit_draft`, and unencrypted drafts you made in CapCut. It is an approximation:
+
+- **Drawn:** clip timing, trimming and speed, position, scale, rotation, flips, opacity,
+  keyframes for those, blurred or colored backgrounds, and text with its size, color, bold,
+  underline, outline, shadow, background box, alignment and wrapping.
+- **Approximate:** fonts are stand-ins (Arial or your system's CJK font), and text size follows
+  CapCut's scale only roughly.
+- **Not drawn:** CapCut effects, filters, transitions, animations, masks, chroma key, blend
+  modes and stickers. The result lists each one with its clip and time, so you know what to
+  check in CapCut.
+
+ffmpeg comes bundled (through `imageio-ffmpeg`), so there's nothing extra to install. Set
+`CAPCUT_MCP_FFMPEG` to use a different ffmpeg.
 
 ## Safety
 
@@ -177,7 +212,8 @@ pip install -e ".[dev]"
 pytest
 ```
 
-The tests use ffmpeg to make sample media, build full drafts and check the JSON that CapCut will read.
+The tests use ffmpeg to make sample media, build full drafts, check the JSON that CapCut will
+read, and check preview pixels against solid-color media.
 
 The server pins `pycapcut==0.0.4`, because pyCapCut 0.1.0 changes its track API.
 

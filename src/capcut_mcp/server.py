@@ -3,17 +3,16 @@
 from __future__ import annotations
 
 import functools
-import json
 from pathlib import Path
 from typing import Any, Callable, Optional, TypeVar
 
-from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import ToolAnnotations
 from pydantic import Field
 from typing_extensions import Annotated
 
-from . import builder, catalog
+from . import builder, catalog, preview
 from .paths import resolve_drafts_dir
 from .server_models import EditOperation
 from .spec import DraftSpec
@@ -31,6 +30,9 @@ Workflow:
    user may have edited the draft in CapCut.
 4. For projects the user made in CapCut, use inspect_draft then edit_draft (replace text, swap
    media, add tracks on top). Prefer save_as so the original stays untouched.
+5. After building or editing, call preview_draft and look at the frames: fix anything wrong
+   (text off screen or overlapping, black gaps, wrong order, missing media) before telling the
+   user it is done. Offer video=true when the user wants to watch a rough cut.
 Media paths must be absolute paths on this computer. Times are in seconds.
 """
 
@@ -173,6 +175,30 @@ def edit_draft(
     """Edit an existing draft while keeping everything this server cannot rebuild: replace text,
     swap media files, or add new tracks above the existing ones. Existing clips cannot be moved here."""
     return builder.edit_draft(_drafts(), name, operations, save_as)
+
+
+@mcp.tool(annotations=WRITES, structured_output=False)
+@friendly_errors
+def preview_draft(
+    name: str,
+    times: Annotated[
+        Optional[list[float]],
+        Field(description="Exact seconds to show, up to 24; omit to pick frames across the timeline"),
+    ] = None,
+    frames: Annotated[int, Field(ge=1, le=24, description="How many frames to pick when times is omitted")] = 12,
+    video: Annotated[bool, Field(description="Also render a low-resolution MP4 with sound for the user to watch")] = False,
+    video_height: Annotated[int, Field(ge=144, le=1080)] = 480,
+    fps: Annotated[int, Field(ge=5, le=30, description="Frame rate of the preview video")] = 15,
+) -> list[Any]:
+    """Render approximate frames of a draft as one labeled image you can look at, and check for
+    problems: black gaps, text running off screen, overlapping text and missing media files.
+
+    Works on any readable draft. Layout, timing, transforms, keyframes and text styling follow the
+    draft; CapCut-only effects, filters, transitions, animations, masks and stickers are listed
+    rather than drawn. Files are saved under ~/.capcut-mcp/previews so the user can open them too.
+    """
+    summary, jpeg = preview.preview(_drafts(), name, times, frames, video, video_height, fps)
+    return [summary, Image(data=jpeg, format="jpeg")]
 
 
 def main() -> None:

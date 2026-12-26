@@ -58,3 +58,10 @@ def backups_dir() -> Path:
     path = Path(os.environ.get("CAPCUT_MCP_BACKUP_DIR", Path.home() / ".capcut-mcp" / "backups"))
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+def previews_dir() -> Path:
+    """Preview images and videos, kept outside the drafts folder."""
+    path = Path(os.environ.get("CAPCUT_MCP_PREVIEW_DIR", Path.home() / ".capcut-mcp" / "previews"))
+    path.mkdir(parents=True, exist_ok=True)
+    return path
