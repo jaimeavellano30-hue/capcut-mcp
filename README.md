@@ -180,3 +180,7 @@ pytest
 The tests use ffmpeg to make sample media, build full drafts and check the JSON that CapCut will read.
 
 The server pins `pycapcut==0.0.4`, because pyCapCut 0.1.0 changes its track API.
+
+## License
+
+MIT. See [LICENSE](LICENSE). pyCapCut, which this server installs as a dependency, has its own license.
