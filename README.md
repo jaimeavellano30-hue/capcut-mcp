@@ -27,16 +27,24 @@ CapCut uses (`draft_content.json` and `draft_info.json`) on a Mac.
 You need Python 3.10 or newer and CapCut desktop. The simplest route uses
 [uv](https://docs.astral.sh/uv/getting-started/installation/).
 
-**With uv** (from inside this folder):
+**With uv**, straight from GitHub:
 
 ```bash
-uv tool install .
+uv tool install git+https://github.com/jaimeavellano30-hue/capcut-mcp
 ```
 
-This puts a `capcut-mcp` command on your PATH. After you change the code, update it with
-`uv tool install --reinstall .`.
+This puts a `capcut-mcp` command on your PATH. To update to the latest version later, add
+`--reinstall`. If you have cloned the repository, run `uv tool install .` inside it instead.
 
-**With plain pip** (Windows):
+**With plain pip** (Windows), after cloning the repository:
+
+```bash
+git clone https://github.com/jaimeavellano30-hue/capcut-mcp
+```
+
+```bash
+cd capcut-mcp
+```
 
 ```bash
 python -m venv .venv
